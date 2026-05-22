@@ -293,6 +293,17 @@ button:hover {
       <label>Animar caracteres</label>
     </div>
 
+    <div class="group">
+      <label>Velocidad Animación Caracteres</label>
+      <input
+        type="range"
+        min="1"
+        max="60"
+        value="12"
+        id="animationSpeed"
+      />
+    </div>
+
     <div class="checkbox">
       <input type="checkbox" id="animateFonts" checked />
       <label>Animar tipografías</label>
@@ -325,6 +336,7 @@ const asciiOutput = document.getElementById('asciiOutput');
 
 let image = null;
 let animationTick = 0;
+let characterAnimationCounter = 0;
 let currentVideoURL = null;
 let cameraStream = null;
 
@@ -443,6 +455,9 @@ function processFrame(source, width, height) {
 
   const invert = document.getElementById('invert').checked;
   const animateChars = document.getElementById('animateChars').checked;
+  const animationSpeed = Number(
+    document.getElementById('animationSpeed').value
+  );
   const animateFonts = document.getElementById('animateFonts').checked;
 
   const chars = document.getElementById('characterSet').value;
@@ -496,12 +511,20 @@ function processFrame(source, width, height) {
         continue;
       }
 
+      const animatedIndex = Math.floor(
+        (
+          x * 0.13 +
+          y * 0.21 +
+          characterAnimationCounter
+        ) % chars.length
+      );
+
       const randomIndex = Math.floor(
         Math.random() * chars.length
       );
 
       const char = animateChars
-        ? chars[randomIndex]
+        ? chars[animatedIndex]
         : chars[Math.floor(brightness * (chars.length - 1))];
 
       const font = animateFonts
@@ -545,6 +568,9 @@ function processFrame(source, width, height) {
 
 function animate() {
   animationTick++;
+
+  characterAnimationCounter +=
+    Number(document.getElementById('animationSpeed').value) * 0.02;
 
   if (video.srcObject || currentVideoURL) {
     if (
