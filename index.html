@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Typography Dither Studio</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  font-family: Arial, sans-serif;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+#previewCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #000;
+}
+
+#backgroundImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 1;
+  mix-blend-mode: screen;
+
+}
+
+#controls {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  width: 360px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: rgba(0,0,0,0.75);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 24px;
+  padding: 20px;
+  color: white;
+  z-index: 100;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+#controls.hidden {
+  opacity: 0;
+  transform: translateX(-20px);
+  pointer-events: none;
+}
+
+#controls h1 {
+  font-size: 24px;
+  margin-bottom: 18px;
+}
+
+.group {
+  margin-bottom: 18px;
+}
+
+.group label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: #aaa;
+}
+
+input,
+select,
+button,
+textarea {
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  padding: 10px;
+  background: rgba(255,255,255,0.08);
+  color: white;
+}
+
+input[type="range"] {
+  padding: 0;
+}
+
+input[type="color"] {
+  height: 50px;
+  padding: 4px;
+}
+
+button {
+  cursor: pointer;
+  font-weight: bold;
+  transition: 0.2s;
+}
+
+button:hover {
+  transform: scale(1.02);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.checkbox input {
+  width: auto;
+}
+
+#asciiOutput {
+  height: 160px;
+  resize: none;
+  font-family: monospace;
+}
+
+#video {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  #controls {
+    width: calc(100vw - 20px);
+    left: 10px;
+    top: 10px;
+    max-height: calc(100vh - 20px);
+  }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <img id="backgroundImage" />
+
+  <canvas id="previewCanvas"></canvas>
+
+  <video
+    id="video"
+    playsinline
+    muted
+    autoplay
+  ></video>
+
+  <div id="controls">
+    <h1>Typography Dither Studio</h1>
+
+    <div class="group">
+      <label>Imagen</label>
+      <input type="file" id="imageInput" accept="image/*" />
+    </div>
+
+    <div class="group">
+      <label>Video</label>
+      <input type="file" id="videoInput" accept="video/*" />
+    </div>
+
+    <div class="group">
+      <button id="cameraButton">Cámara en Vivo</button>
+    </div>
+
+    <div class="group">
+      <label>Imagen de Fondo</label>
+      <input type="file" id="backgroundInput" accept="image/*" />
+    </div>
+
+    <div class="group">
+      <label>Modo Render</label>
+      <select id="renderMode">
+        <option value="text">Tipografía</option>
+        <option value="svg">SVG</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label>SVG General</label>
+      <input type="file" id="svgInput" accept=".svg" />
+    </div>
+
+    <div class="row">
+      <div class="group">
+        <label>SVG Sombras</label>
+        <input type="file" id="lowSvgInput" accept=".svg" />
+      </div>
+
+      <div class="group">
+        <label>SVG Highlights</label>
+        <input type="file" id="highSvgInput" accept=".svg" />
+      </div>
+    </div>
+
+    <div class="group">
+      <label>Caracteres</label>
+      <textarea id="characterSet">₿Ξ$¥€¢£#@%+=:.░▒▓█</textarea>
+    </div>
+
+    <div class="group">
+      <label>Tipografías</label>
+      <input id="fonts" value="monospace, serif, sans-serif" />
+    </div>
+
+    <div class="row">
+      <div class="group">
+        <label>Pixel Size</label>
+        <input type="range" min="4" max="40" value="12" id="pixelSize" />
+      </div>
+
+      <div class="group">
+        <label>Threshold</label>
+        <input type="range" min="0" max="255" value="120" id="threshold" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="group">
+        <label>Sombras</label>
+        <input type="color" id="shadowColor" value="#00ff66" />
+      </div>
+
+      <div class="group">
+        <label>Medios</label>
+        <input type="color" id="midColor" value="#88ffcc" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="group">
+        <label>Highlights</label>
+        <input type="color" id="highlightColor" value="#ffffff" />
+      </div>
+
+      <div class="group">
+        <label>Fondo</label>
+        <input type="color" id="backgroundColor" value="#000000" />
+      </div>
+    </div>
+
+    <div class="group">
+      <label>Modo de Fusión</label>
+      <select id="blendMode">
+        <option>source-over</option>
+        <option>screen</option>
+        <option>multiply</option>
+        <option>overlay</option>
+        <option>lighten</option>
+        <option>difference</option>
+        <option>color-dodge</option>
+        <option>hard-light</option>
+      </select>
+    </div>
+
+    <div class="checkbox">
+      <input type="checkbox" id="invert" />
+      <label>Invertir luminancia</label>
+    </div>
+
+    <div class="checkbox">
+      <input type="checkbox" id="animateChars" checked />
+      <label>Animar caracteres</label>
+    </div>
+
+    <div class="checkbox">
+      <input type="checkbox" id="animateFonts" checked />
+      <label>Animar tipografías</label>
+    </div>
+
+    <div class="group">
+      <button id="exportPNG">Export PNG</button>
+    </div>
+
+    <div class="group">
+      <button id="copyASCII">Copiar ASCII</button>
+    </div>
+
+    <div class="group">
+      <textarea id="asciiOutput"></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('previewCanvas');
+const ctx = canvas.getContext('2d');
+
+const hiddenCanvas = document.createElement('canvas');
+const hiddenCtx = hiddenCanvas.getContext('2d');
+
+const video = document.getElementById('video');
+const bgImage = document.getElementById('backgroundImage');
+const asciiOutput = document.getElementById('asciiOutput');
+
+let image = null;
+let animationTick = 0;
+let currentVideoURL = null;
+let cameraStream = null;
+
+let svgGeneral = null;
+let svgLow = null;
+let svgHigh = null;
+
+const controls = document.getElementById('controls');
+let hideTimeout;
+
+function showControls() {
+  controls.classList.remove('hidden');
+
+  clearTimeout(hideTimeout);
+
+  hideTimeout = setTimeout(() => {
+    controls.classList.add('hidden');
+  }, 2500);
+}
+
+window.addEventListener('mousemove', showControls);
+window.addEventListener('touchstart', showControls);
+
+showControls();
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function loadSVG(file, callback) {
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = e => {
+    const img = new Image();
+
+    img.onload = () => callback(img);
+
+    img.src = e.target.result;
+  };
+
+  reader.readAsDataURL(file);
+}
+
+function getColor(brightness) {
+  if (brightness < 0.33) {
+    return document.getElementById('shadowColor').value;
+  }
+
+  if (brightness < 0.66) {
+    return document.getElementById('midColor').value;
+  }
+
+  return document.getElementById('highlightColor').value;
+}
+
+function getSVG(brightness) {
+  if (brightness < 0.33) {
+    return svgLow || svgGeneral;
+  }
+
+  if (brightness > 0.66) {
+    return svgHigh || svgGeneral;
+  }
+
+  return svgGeneral;
+}
+
+function processFrame(source, width, height) {
+  hiddenCanvas.width = width;
+  hiddenCanvas.height = height;
+
+  hiddenCtx.clearRect(0, 0, width, height);
+  hiddenCtx.drawImage(source, 0, 0, width, height);
+
+  const data = hiddenCtx.getImageData(0, 0, width, height).data;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = document.getElementById('backgroundColor').value;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (bgImage.src) {
+    ctx.globalAlpha = 1;
+
+    const bgAspect = bgImage.naturalWidth / bgImage.naturalHeight;
+    const canvasAspectBG = canvas.width / canvas.height;
+
+    let bgW;
+    let bgH;
+
+    if (bgAspect > canvasAspectBG) {
+      bgH = canvas.height;
+      bgW = bgH * bgAspect;
+    } else {
+      bgW = canvas.width;
+      bgH = bgW / bgAspect;
+    }
+
+    const bgX = (canvas.width - bgW) / 2;
+    const bgY = (canvas.height - bgH) / 2;
+
+    ctx.drawImage(bgImage, bgX, bgY, bgW, bgH);
+  }
+
+  const blendMode = document.getElementById('blendMode').value;
+  ctx.globalCompositeOperation = blendMode;
+
+  const pixelSize = Number(document.getElementById('pixelSize').value);
+  const threshold = Number(document.getElementById('threshold').value) / 255;
+
+  const invert = document.getElementById('invert').checked;
+  const animateChars = document.getElementById('animateChars').checked;
+  const animateFonts = document.getElementById('animateFonts').checked;
+
+  const chars = document.getElementById('characterSet').value;
+  const fonts = document.getElementById('fonts').value
+    .split(',')
+    .map(f => f.trim())
+    .filter(Boolean);
+
+  const renderMode = document.getElementById('renderMode').value;
+
+  let ascii = '';
+
+  const sourceAspect = width / height;
+  const canvasAspect = canvas.width / canvas.height;
+
+  let renderWidth;
+  let renderHeight;
+
+  if (sourceAspect > canvasAspect) {
+    renderWidth = canvas.width;
+    renderHeight = canvas.width / sourceAspect;
+  } else {
+    renderHeight = canvas.height;
+    renderWidth = canvas.height * sourceAspect;
+  }
+
+  const offsetX = (canvas.width - renderWidth) / 2;
+  const offsetY = (canvas.height - renderHeight) / 2;
+
+  const scaleX = renderWidth / width;
+  const scaleY = renderHeight / height;
+
+  for (let y = 0; y < height; y += pixelSize) {
+    let line = '';
+
+    for (let x = 0; x < width; x += pixelSize) {
+      const index = (Math.floor(y) * width + Math.floor(x)) * 4;
+
+      const r = data[index];
+      const g = data[index + 1];
+      const b = data[index + 2];
+
+      const brightness = (r + g + b) / 3 / 255;
+
+      const draw = invert
+        ? brightness < threshold
+        : brightness > threshold;
+
+      if (!draw) {
+        line += ' ';
+        continue;
+      }
+
+      const randomIndex = Math.floor(
+        Math.random() * chars.length
+      );
+
+      const char = animateChars
+        ? chars[randomIndex]
+        : chars[Math.floor(brightness * (chars.length - 1))];
+
+      const font = animateFonts
+        ? fonts[Math.floor(Math.random() * fonts.length)]
+        : fonts[0];
+
+      const renderX = offsetX + (x * scaleX);
+      const renderY = offsetY + (y * scaleY);
+
+      ctx.fillStyle = getColor(brightness);
+      ctx.font = `${pixelSize * scaleX}px ${font}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (renderMode === 'svg') {
+        const svg = getSVG(brightness);
+
+        if (svg) {
+          ctx.drawImage(
+            svg,
+            renderX - pixelSize / 2,
+            renderY - pixelSize / 2,
+            pixelSize * scaleX,
+            pixelSize * scaleY
+          );
+        }
+      } else {
+        ctx.fillText(char, renderX, renderY);
+      }
+
+      line += char;
+    }
+
+    ascii += line + '\n';
+  }
+
+  ctx.globalCompositeOperation = 'source-over';
+
+  asciiOutput.value = ascii;
+}
+
+function animate() {
+  animationTick++;
+
+  if (video.srcObject || currentVideoURL) {
+    if (
+      video.readyState >= 2 &&
+      video.videoWidth > 0
+    ) {
+      const maxWidth =
+        window.innerWidth < 768 ? 320 : 900;
+
+      const scale = maxWidth / video.videoWidth;
+
+      processFrame(
+        video,
+        maxWidth,
+        video.videoHeight * scale
+      );
+    }
+  }
+
+  else if (image) {
+    processFrame(image, image.width, image.height);
+  }
+
+  setTimeout(() => {
+    requestAnimationFrame(animate);
+  }, window.innerWidth < 768 ? 60 : 16);
+}
+
+animate();
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+  }
+
+  cameraStream = null;
+}
+
+async function startCamera() {
+  try {
+    stopCamera();
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode:
+          window.innerWidth < 768
+            ? { ideal: 'environment' }
+            : 'user'
+      },
+      audio: false
+    });
+
+    video.srcObject = stream;
+
+    await new Promise(resolve => {
+      video.onloadedmetadata = () => resolve(true);
+    });
+
+    await video.play();
+
+    cameraStream = stream;
+  }
+
+  catch (err) {
+    console.error(err);
+    alert('No se pudo iniciar la cámara');
+  }
+}
+
+
+document.getElementById('cameraButton')
+.addEventListener('click', startCamera);
+
+
+document.getElementById('imageInput')
+.addEventListener('change', e => {
+  stopCamera();
+
+  const file = e.target.files[0];
+
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = ev => {
+    const img = new Image();
+
+    img.onload = () => {
+      image = img;
+      currentVideoURL = null;
+      video.srcObject = null;
+      video.src = '';
+    };
+
+    img.src = ev.target.result;
+  };
+
+  reader.readAsDataURL(file);
+});
+
+
+document.getElementById('videoInput')
+.addEventListener('change', e => {
+  stopCamera();
+
+  const file = e.target.files[0];
+
+  if (!file) return;
+
+  currentVideoURL = URL.createObjectURL(file);
+
+  video.srcObject = null;
+  video.src = currentVideoURL;
+  video.play();
+});
+
+
+document.getElementById('backgroundInput')
+.addEventListener('change', e => {
+  const file = e.target.files[0];
+
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = ev => {
+    bgImage.src = ev.target.result;
+    bgImage.style.opacity = '1';
+  };
+
+  reader.readAsDataURL(file);
+});
+
+
+document.getElementById('svgInput')
+.addEventListener('change', e => {
+  loadSVG(e.target.files[0], img => {
+    svgGeneral = img;
+  });
+});
+
+
+document.getElementById('lowSvgInput')
+.addEventListener('change', e => {
+  loadSVG(e.target.files[0], img => {
+    svgLow = img;
+  });
+});
+
+
+document.getElementById('highSvgInput')
+.addEventListener('change', e => {
+  loadSVG(e.target.files[0], img => {
+    svgHigh = img;
+  });
+});
+
+
+document.getElementById('copyASCII')
+.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(asciiOutput.value);
+    alert('ASCII copiado');
+  }
+
+  catch {
+    asciiOutput.select();
+    document.execCommand('copy');
+  }
+});
+
+
+document.getElementById('exportPNG')
+.addEventListener('click', () => {
+  canvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+
+    a.href = url;
+    a.download = 'typography-dither.png';
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    URL.revokeObjectURL(url);
+  });
+});
+</script>
+
+</body>
+</html>
